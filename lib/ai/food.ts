@@ -80,8 +80,8 @@ function provider(): "gemini" | "anthropic" {
 
 /** Modelos a tentar, por ordem: GEMINI_MODEL, depois GEMINI_FALLBACK_MODELS (separados por vírgulas). */
 function geminiModels(): string[] {
-  const main = process.env.GEMINI_MODEL?.trim() || "gemini-3.6-flash";
-  const fallbacks = (process.env.GEMINI_FALLBACK_MODELS ?? "gemini-3.5-flash,gemini-3.5-flash-lite")
+  const main = process.env.GEMINI_MODEL?.trim() || "gemini-3.5-flash-lite";
+  const fallbacks = (process.env.GEMINI_FALLBACK_MODELS ?? "gemini-3.6-flash,gemini-3.5-flash,gemini-3.1-flash-lite,gemini-flash-latest")
     .split(",")
     .map((m) => m.trim())
     .filter(Boolean);
@@ -131,67 +131,105 @@ export async function probeGeminiModel(model: string, parts: GeminiPart[]): Prom
   }
 }
 
+/** Último modelo que respondeu (fica em memória enquanto a função está quente): é tentado primeiro. */
+let lastGood: string | null = null;
+
+class GeminiFail extends Error {
+  constructor(public model: string, public status: number, msg: string) {
+    super(msg);
+  }
+}
+
 async function viaGemini(parts: GeminiPart[], system: string, only?: string[]): Promise<FoodEstimate> {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) throw new Error("Falta GEMINI_API_KEY (Vercel → Settings → Environment Variables).");
   const ai = new GoogleGenAI({ apiKey });
-  let lastStatus = 0;
-  const tried: string[] = [];
   const schema = z.toJSONSchema(FoodEstimateSchema);
-  const call = (model: string, fastThinking: boolean) =>
-    ai.models.generateContent({
-      model,
-      contents: [{ role: "user", parts }],
-      config: {
-        systemInstruction: system,
-        responseMimeType: "application/json",
-        responseJsonSchema: schema,
-        temperature: 0.2,
-        // estimar comida não precisa de "pensar": responde muito mais depressa
-        ...(fastThinking ? { thinkingConfig: { thinkingLevel: ThinkingLevel.MINIMAL } } : {}),
-        abortSignal: AbortSignal.timeout(20_000),
-      },
-    });
-  const queue = only ?? geminiModels();
-  let expanded = !!only;
-  for (let qi = 0; qi < queue.length; qi++) {
-    const model = queue[qi];
-    let fastThinking = true;
-    for (let attempt = 0; attempt < 2; attempt++) {
+  const tried: GeminiFail[] = [];
+
+  /** Um modelo: raciocínio mínimo; se o modelo não aceitar essa opção (400), repete sem ela. */
+  const tryModel = async (model: string, cancel: AbortSignal): Promise<FoodEstimate> => {
+    for (const fastThinking of [true, false]) {
       try {
-        const res = await call(model, fastThinking);
-        const text = res.text;
-        if (!text) throw new Error("O Gemini não devolveu resposta.");
-        return FoodEstimateSchema.parse(JSON.parse(text));
+        const res = await ai.models.generateContent({
+          model,
+          contents: [{ role: "user", parts }],
+          config: {
+            systemInstruction: system,
+            responseMimeType: "application/json",
+            responseJsonSchema: schema,
+            temperature: 0.2,
+            ...(fastThinking ? { thinkingConfig: { thinkingLevel: ThinkingLevel.MINIMAL } } : {}),
+            abortSignal: AbortSignal.any([cancel, AbortSignal.timeout(15_000)]),
+          },
+        });
+        if (!res.text) throw new GeminiFail(model, 0, "sem resposta");
+        const parsed = FoodEstimateSchema.safeParse(JSON.parse(res.text));
+        if (!parsed.success) throw new GeminiFail(model, 0, "formato inválido");
+        return parsed.data;
       } catch (e) {
+        if (e instanceof GeminiFail) throw e;
         const status = e instanceof ApiError ? e.status : 0;
-        lastStatus = status;
-        tried.push(`${model}: ${status || (e as Error).message.slice(0, 60)}`);
-        console.error("Gemini", model, status, (e as Error).message);
-        if (status === 401 || status === 403) throw new Error("A chave do Gemini foi recusada. Verifica GEMINI_API_KEY na Vercel.");
-        if (status === 400 && fastThinking) {
-          fastThinking = false; // modelo sem esta opção de raciocínio: repete sem ela
-          continue;
-        }
-        if (status === 400 || status === 404) break; // pedido/modelo não suportado: passa ao seguinte
-        if (status === 429 || status >= 500) {
-          if (attempt === 0) await sleep(700);
-          continue;
-        }
-        if ((e as Error).name === "TimeoutError" || /abort/i.test((e as Error).message)) break; // demasiado lento: modelo seguinte
-        throw new Error("A estimativa veio num formato inválido. Tenta outra vez ou introduz à mão.");
+        if (status === 400 && fastThinking) continue;
+        const msg = (e as Error).name === "TimeoutError" || /abort/i.test((e as Error).message) ? "lento" : (e as Error).message.slice(0, 60);
+        throw new GeminiFail(model, status, msg);
       }
     }
-    // chegou ao fim da lista configurada: junta os modelos que a chave tem disponíveis agora
-    if (qi === queue.length - 1 && !expanded) {
-      expanded = true;
-      for (const m of await discoverFlashModels(ai)) if (!queue.includes(m)) queue.push(m);
+    throw new GeminiFail(model, 400, "pedido recusado");
+  };
+
+  /** Vários modelos ao mesmo tempo: fica a primeira resposta válida e cancela as outras. */
+  const race = async (models: string[]): Promise<FoodEstimate | null> => {
+    if (!models.length) return null;
+    const ctrl = new AbortController();
+    try {
+      const out = await Promise.any(
+        models.map((m) =>
+          tryModel(m, ctrl.signal).then((r) => {
+            lastGood = m;
+            return r;
+          }),
+        ),
+      );
+      return out;
+    } catch (agg) {
+      for (const e of (agg as AggregateError).errors ?? []) {
+        if (e instanceof GeminiFail) {
+          tried.push(e);
+          console.error("Gemini", e.model, e.status, e.message);
+          if (e.status === 401 || e.status === 403) throw new Error("A chave do Gemini foi recusada. Verifica GEMINI_API_KEY na Vercel.");
+        }
+      }
+      return null;
+    } finally {
+      ctrl.abort();
+    }
+  };
+
+  const configured = only ?? [...new Set([lastGood, ...geminiModels()].filter((m): m is string => !!m))];
+  // 1.ª ronda: os 3 primeiros em paralelo
+  let result = await race(configured.slice(0, 3));
+  // 2.ª ronda: o resto da lista + modelos que a chave tem disponíveis agora
+  if (!result && !only) {
+    const more = [...configured.slice(3), ...(await discoverFlashModels(ai))].filter((m, i, a) => a.indexOf(m) === i && !tried.some((t) => t.model === m));
+    result = await race(more.slice(0, 5));
+  }
+  // 3.ª ronda: sobrecarga costuma ser passageira — repete os que deram 503/lento uma vez
+  if (!result) {
+    const busy = [...new Set(tried.filter((t) => t.status >= 500 || t.message === "lento").map((t) => t.model))].slice(0, 3);
+    if (busy.length) {
+      await sleep(1000);
+      result = await race(busy);
     }
   }
+  if (result) return result;
+
+  const quota = tried.length > 0 && tried.every((t) => t.status === 429);
+  console.error("Gemini falhou:", tried.map((t) => `${t.model}: ${t.status || t.message}`).join("; "));
   throw new Error(
-    lastStatus === 429
+    quota
       ? "Atingiste o limite gratuito do Gemini por agora. Tenta daqui a um minuto ou introduz à mão."
-      : `O Gemini não respondeu (${tried.join("; ")}). Tenta daqui a pouco ou introduz à mão.`,
+      : "O Gemini gratuito está sobrecarregado neste momento (todos os modelos ocupados). Tenta daqui a 1–2 minutos ou introduz à mão.",
   );
 }
 
