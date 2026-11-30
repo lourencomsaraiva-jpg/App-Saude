@@ -25,11 +25,12 @@ export async function GET(req: NextRequest) {
   const userId = await resolveUser(db);
   if (!userId) return NextResponse.json({ error: "Utilizador não encontrado" }, { status: 500 });
   const today = todayInTz();
-  const { data } = await db.from("planned_workouts").select("id, date, type").eq("user_id", userId).gte("date", today).lte("date", addDays(today, 14)).in("type", ["fácil", "qualidade", "longo", "prova", "recuperação"]).order("date");
+  const dias = Math.min(Math.max(Number(req.nextUrl.searchParams.get("dias")) || 14, 1), 60);
+  const { data } = await db.from("planned_workouts").select("id, date, type").eq("user_id", userId).gte("date", today).lte("date", addDays(today, dias)).in("type", ["fácil", "qualidade", "longo", "prova", "recuperação"]).order("date");
   // apaga do calendário os treinos da app que já não correspondem ao plano (dia mudado ou removido)
   const valid = new Set((data ?? []).map((w) => `app-${w.id}-${w.date}`));
   const removed: string[] = [];
-  for (const e of await fetchEvents(cfg, today, addDays(today, 14))) {
+  for (const e of await fetchEvents(cfg, today, addDays(today, dias))) {
     const ext = String(e.external_id ?? "");
     if (e.category === "WORKOUT" && ext.startsWith("app-") && !valid.has(ext)) {
       await deleteEvent(cfg, e.id as string);
