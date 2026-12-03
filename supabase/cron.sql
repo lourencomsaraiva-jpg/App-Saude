@@ -27,3 +27,16 @@ select cron.schedule(
 
 -- Ver execuções:   select * from cron.job_run_details order by start_time desc limit 20;
 -- Remover:         select cron.unschedule('sync-intervals-hourly');
+
+-- Manter a app quente (evita 2–3 s de arranque a frio ao abrir): de 5 em 5 min, 06:00–00:00 em Lisboa (UTC no inverno).
+select cron.schedule(
+  'aquecer-app',
+  '*/5 6-23 * * *',
+  $$
+  select net.http_get(
+    url := '<APP_URL>/api/cron/aquecer',
+    headers := jsonb_build_object('Authorization', 'Bearer ' || (select decrypted_secret from vault.decrypted_secrets where name = 'cron_secret')),
+    timeout_milliseconds := 20000
+  );
+  $$
+);
