@@ -18,7 +18,7 @@ export function BottomNav() {
       <ul className="mx-auto grid max-w-2xl grid-cols-5">
         {ITEMS.map((i) => (
           <li key={i.href}>
-            <Link href={i.href} className={`flex flex-col items-center gap-0.5 py-2 text-[11px] font-medium ${active(i.href) ? "text-accent" : "text-muted"}`}>
+            <Link href={i.href} prefetch={true} className={`flex flex-col items-center gap-0.5 py-2 text-[11px] font-medium ${active(i.href) ? "text-accent" : "text-muted"}`}>
               <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                 <path d={i.icon} />
               </svg>
