@@ -1,4 +1,4 @@
-import { dateRange, type ISODate } from "../calc/dates";
+import { addDays, dateRange, type ISODate } from "../calc/dates";
 import { summarizeDay, type DaySummary } from "../calc/day";
 import { cardiacCost, paceFromDistance } from "../calc/running";
 import { round1 } from "../calc/numbers";
@@ -34,13 +34,16 @@ export async function loadDays(db: DB, start: ISODate, end: ISODate, settingsIn:
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const scope = (q: any) => (userId ? q.eq("user_id", userId) : q);
   // as definições podem vir como promessa: assim carregam em paralelo com estas leituras
-  const [settings, meals, acts, days, sleeps] = await Promise.all([
+  const [settings, meals, acts, days, sleeps, plannedNext] = await Promise.all([
     settingsIn,
     scope(db.from("meals").select("date, meal_items(kcal, protein_g, carbs_g, fat_g, fiber_g)").gte("date", start).lte("date", end)),
     scope(db.from("activities").select(ACTIVITY_COLS).gte("local_date", start).lte("local_date", end).order("start_time")),
     scope(db.from("days").select("*").gte("date", start).lte("date", end)),
     scope(db.from("sleep").select("*").gte("day_date", start).lte("day_date", end)),
+    // treinos fortes do dia seguinte (para os hidratos extra na véspera)
+    scope(db.from("planned_workouts").select("date").in("type", ["qualidade", "longo", "prova"]).gte("date", addDays(start, 1)).lte("date", addDays(end, 1))),
   ]);
+  const hardDates = new Set(((plannedNext.data ?? []) as Array<{ date: string }>).map((p) => p.date));
   for (const r of [meals, acts, days, sleeps] as unknown as Array<{ error: { message: string } | null }>) if (r.error) throw new Error(r.error.message);
 
   const itemsByDate = new Map<string, Array<{ kcal: number; protein_g: number | null; carbs_g: number | null; fat_g: number | null; fiber_g: number | null }>>();
@@ -63,7 +66,7 @@ export async function loadDays(db: DB, start: ISODate, end: ISODate, settingsIn:
     const hasData = items.length > 0 || activities.length > 0 || !!day || !!sleep;
     if (onlyWithData && !hasData) continue;
     const summary = summarizeDay(
-      { date, items, activityKcalRaw: activities.map((a) => n(a.kcal_raw)), exerciseKcalRawOverride: n(day?.exercise_kcal_raw_override) },
+      { date, items, activityKcalRaw: activities.map((a) => n(a.kcal_raw)), exerciseKcalRawOverride: n(day?.exercise_kcal_raw_override), tomorrowHard: hardDates.has(addDays(date, 1)) },
       settings.energy,
       settings.phases,
     );

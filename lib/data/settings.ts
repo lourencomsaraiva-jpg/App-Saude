@@ -18,6 +18,7 @@ export function energySettingsFromProfile(p: ProfileRow | null): EnergySettings 
     ratioCarbsG: n(p.ratio_carbs_g, DEFAULT_ENERGY_SETTINGS.ratioCarbsG),
     ratioFatG: n(p.ratio_fat_g, DEFAULT_ENERGY_SETTINGS.ratioFatG),
     defaultPhaseBaseKcal: n(p.rest_base_kcal, DEFAULT_ENERGY_SETTINGS.defaultPhaseBaseKcal),
+    preHardCarbsG: n((p as ProfileRow & { pre_hard_carbs_g?: number | null }).pre_hard_carbs_g, DEFAULT_ENERGY_SETTINGS.preHardCarbsG),
   };
 }
 

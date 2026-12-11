@@ -186,6 +186,7 @@ export async function DayScreen({ date }: { date: string }) {
         <div className="text-center">
           <h1 className="text-lg font-bold capitalize">{date === today ? "Hoje" : weekdayLong(date)}</h1>
           <p className="text-xs text-muted">{formatDatePt(date, true)}{phase?.note ? ` · ${phase.note}` : ""}</p>
+          {s.pre_hard_carbs_g > 0 && <p className="text-xs font-medium text-accent">Véspera de treino forte: +{s.pre_hard_carbs_g} g de hidratos no alvo</p>}
         </div>
         {date < today ? <Link href={addDays(date, 1) === today ? "/" : `/dia/${addDays(date, 1)}`} className="btn btn-ghost btn-sm" aria-label="Dia seguinte">›</Link> : <SyncButton compact />}
       </header>

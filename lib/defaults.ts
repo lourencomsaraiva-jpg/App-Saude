@@ -41,6 +41,8 @@ export const DEFAULT_PHASES: Array<CaloriePhase & { note: string }> = [
   { start_date: "2026-11-16", end_date: "2026-11-25", base_kcal: 2250, note: "Afinamento, défice pequeno" },
   { start_date: "2026-11-26", end_date: "2026-11-29", base_kcal: 2417, note: "Manutenção + carga de hidratos (conta com +1 a 1,5 kg de água)" },
   { start_date: "2026-11-30", end_date: null, base_kcal: 2050, note: "Retoma o défice" },
+  { start_date: "2027-01-11", end_date: "2027-01-24", base_kcal: 2417, note: "Manutenção — semanas mais duras do bloco de Cascais" },
+  { start_date: "2027-02-04", end_date: "2027-02-07", base_kcal: 2417, note: "Manutenção + carga de hidratos (Meia de Cascais)" },
 ];
 
 export interface FoodSeed {

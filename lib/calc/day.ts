@@ -14,6 +14,8 @@ export interface DayInput {
   activityKcalRaw: Array<number | null>;
   /** Valor bruto introduzido à mão / importado do histórico; prevalece sobre a soma das atividades. */
   exerciseKcalRawOverride?: number | null;
+  /** Amanhã há treino de qualidade, longo ou prova: +hidratos hoje (e as kcal correspondentes). */
+  tomorrowHard?: boolean;
 }
 
 export interface DaySummary {
@@ -27,6 +29,8 @@ export interface DaySummary {
   remaining: { kcal: number; protein_g: number; carbs_g: number; fat_g: number; fiber_g: number };
   balance_kcal: number;
   protein_on_target: boolean;
+  /** Hidratos extra por ser véspera de treino forte (0 nos outros dias). */
+  pre_hard_carbs_g: number;
 }
 
 export function summarizeDay(input: DayInput, settings: EnergySettings, phases: CaloriePhase[]): DaySummary {
@@ -37,7 +41,9 @@ export function summarizeDay(input: DayInput, settings: EnergySettings, phases: 
       : sum(input.activityKcalRaw);
   const exerciseAdj = adjustedExercise(exerciseRaw, input.date, settings);
   const phaseBase = basePhaseKcal(input.date, phases, settings);
-  const target = macroTargets(phaseBase + exerciseAdj, exerciseAdj, phaseBase, settings);
+  const base = macroTargets(phaseBase + exerciseAdj, exerciseAdj, phaseBase, settings);
+  const extraCarbs = input.tomorrowHard ? settings.preHardCarbsG : 0;
+  const target = extraCarbs ? { ...base, kcal: base.kcal + extraCarbs * 4, carbs_g: base.carbs_g + extraCarbs } : base;
   return {
     date: input.date,
     eaten,
@@ -55,5 +61,6 @@ export function summarizeDay(input: DayInput, settings: EnergySettings, phases: 
     },
     balance_kcal: caloricBalance(eaten.kcal, settings.baseBurnKcal, exerciseAdj),
     protein_on_target: (eaten.protein_g ?? 0) >= target.protein_g,
+    pre_hard_carbs_g: extraCarbs,
   };
 }

@@ -15,12 +15,13 @@ export interface EnergySettings {
   proteinTargetG: number; // 155
   fiberTargetG: number; // 30
   restBaseKcal: number; // 2050 — base em que se aplicam os macros fixos de dia sem exercício
-  restCarbsG: number; // 250
-  restFatG: number; // 48
+  restCarbsG: number; // 225
+  restFatG: number; // 60
   ratioRefKcal: number; // 2747
   ratioCarbsG: number; // 385
   ratioFatG: number; // 65
   defaultPhaseBaseKcal: number; // usado se nenhuma fase cobrir a data
+  preHardCarbsG: number; // hidratos extra na véspera de qualidade/longo/prova (60)
 }
 
 export const DEFAULT_ENERGY_SETTINGS: EnergySettings = {
@@ -30,12 +31,13 @@ export const DEFAULT_ENERGY_SETTINGS: EnergySettings = {
   proteinTargetG: 155,
   fiberTargetG: 30,
   restBaseKcal: 2050,
-  restCarbsG: 250,
-  restFatG: 48,
+  restCarbsG: 225,
+  restFatG: 60,
   ratioRefKcal: 2747,
   ratioCarbsG: 385,
   ratioFatG: 65,
   defaultPhaseBaseKcal: 2050,
+  preHardCarbsG: 60,
 };
 
 export interface CaloriePhase {
@@ -90,7 +92,7 @@ export interface MacroTargets {
 /**
  * Macros-alvo:
  *  - proteína e fibra fixas;
- *  - dia sem exercício com base igual à base de descanso (2050): hidratos 250 g, gordura 48 g;
+ *  - dia sem exercício com base igual à base de descanso (2050): hidratos 225 g, gordura 60 g;
  *  - restantes dias: hidratos = alvo × 385/2747; gordura = alvo × 65/2747.
  */
 export function macroTargets(targetKcal: number, exerciseAdjKcal: number, baseKcal: number, s: EnergySettings): MacroTargets {

@@ -70,7 +70,8 @@ describe("fases calóricas", () => {
   });
   it("30/11 em diante → 2050", () => {
     expect(basePhaseKcal("2026-11-30", DEFAULT_PHASES, S)).toBe(2050);
-    expect(basePhaseKcal("2027-01-15", DEFAULT_PHASES, S)).toBe(2050);
+    expect(basePhaseKcal("2027-03-15", DEFAULT_PHASES, S)).toBe(2050);
+    expect(basePhaseKcal("2027-01-15", DEFAULT_PHASES, S)).toBe(2417); // manutenção no bloco duro de Cascais
   });
 });
 
@@ -78,8 +79,16 @@ describe("alvo, macros, falta e saldo", () => {
   it("10/11: alvo = 2050 + 887 = 2937", () => {
     expect(kcalTarget("2026-11-10", 887, DEFAULT_PHASES, S)).toBe(2937);
   });
-  it("dia sem exercício com base 2050: H 250, G 48, P 155, F 30", () => {
-    expect(macroTargets(2050, 0, 2050, S)).toEqual({ kcal: 2050, protein_g: 155, carbs_g: 250, fat_g: 48, fiber_g: 30 });
+  it("dia sem exercício com base 2050: H 225, G 60, P 155, F 30", () => {
+    expect(macroTargets(2050, 0, 2050, S)).toEqual({ kcal: 2050, protein_g: 155, carbs_g: 225, fat_g: 60, fiber_g: 30 });
+  });
+  it("véspera de treino forte: +60 g de hidratos e +240 kcal", () => {
+    const normal = summarizeDay({ date: "2026-12-11", items: [], activityKcalRaw: [] }, S, DEFAULT_PHASES);
+    const eve = summarizeDay({ date: "2026-12-11", items: [], activityKcalRaw: [], tomorrowHard: true }, S, DEFAULT_PHASES);
+    expect(eve.target.carbs_g - normal.target.carbs_g).toBe(60);
+    expect(eve.target.kcal - normal.target.kcal).toBe(240);
+    expect(eve.pre_hard_carbs_g).toBe(60);
+    expect(eve.balance_kcal).toBe(normal.balance_kcal); // o saldo não muda: só o alvo
   });
   it("dia com exercício: H = alvo×385/2747, G = alvo×65/2747", () => {
     const t = macroTargets(2937, 887, 2050, S);
