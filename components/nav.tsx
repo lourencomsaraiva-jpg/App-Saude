@@ -14,7 +14,7 @@ export function BottomNav() {
   const path = usePathname();
   const active = (href: string) => (href === "/" ? path === "/" || path.startsWith("/dia/") : path.startsWith(href));
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-card/95 backdrop-blur pb-[env(safe-area-inset-bottom)]">
+    <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-card pb-[env(safe-area-inset-bottom)] [transform:translateZ(0)]">
       <ul className="mx-auto grid max-w-2xl grid-cols-5">
         {ITEMS.map((i) => (
           <li key={i.href}>

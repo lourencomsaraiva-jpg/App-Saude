@@ -46,6 +46,8 @@
 }
 
 html, body { background: var(--bg); color: var(--fg); }
+/* iPhone: sem o "elástico" ao chegar ao topo/fim da página, que fazia a barra de baixo mexer */
+html, body { overscroll-behavior: none; }
 body { font-family: var(--font-sans); -webkit-tap-highlight-color: transparent; }
 .num { font-variant-numeric: tabular-nums; }
 
