@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildAthletePlan } from "../plan/athlete-plan";
-import { bodyLines, paceFromText, toIntervalsWorkout } from "./intervals-workout";
+import { bodyLines, paceFromText, raceBlockLines, toIntervalsWorkout } from "./intervals-workout";
 
 const plan = buildAthletePlan();
 const w = (d: string) => {
@@ -54,5 +54,29 @@ describe("treino → formato Intervals.icu", () => {
   it("RHM ajustado −5s/km e strides depois das séries", () => {
     expect(bodyLines("4×2000m a RHM ajustado −5s/km c/2min trote.")).toEqual(["4x", "- 2km 4:20-4:05/km Pace", "- 2m 6:15-5:55/km Pace"]);
     expect(bodyLines("4×1000m a RHM ajustado, ritmo controlado (não máximo) + 4 strides.")).toEqual(["4x", "- 1km 4:25-4:10/km Pace", "", "4x", "- 20s 4:10-3:55/km Pace", "- 60s 6:15-5:55/km Pace"]);
+  });
+  it("prova por blocos de km (GP de Natal)", () => {
+    const st = [
+      "Aquecimento 09:15–09:35: 10–12 min trote",
+      "Km 1 (descida): 3:58–4:02, NUNCA abaixo de 3:55 · acumulado 4:00",
+      "Km 2 (ligeira subida): 4:10 · acumulado 8:10",
+      "Km 3 (subida ~2%): 4:15–4:20 por esforço",
+      "Km 4 (plano): 4:08",
+      "Km 5 (descida): 4:02–4:05",
+      "DECISÃO aos 5 km: ≤20:35 → km 6–8 a 3:58–4:00",
+      "Km 6–8 (descida longa): 4:02–4:05 · acumulados 24:41",
+      "Km 9 (subida curta): 4:08",
+      "Km 10 (descida): tudo o que tiveres · final ~40:50",
+    ].map((description) => ({ description }));
+    expect(raceBlockLines(st, 10)).toEqual([
+      "- 1km 4:02-3:58/km Pace",
+      "- 1km 4:13-4:07/km Pace",
+      "- 1km 4:20-4:15/km Pace",
+      "- 1km 4:11-4:05/km Pace",
+      "- 1km 4:05-4:02/km Pace",
+      "- 3km 4:05-4:02/km Pace",
+      "- 1km 4:11-4:05/km Pace",
+      "- 1km Z5 Pace",
+    ]);
   });
 });

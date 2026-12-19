@@ -2,7 +2,7 @@
 import { isISODate } from "../calc/dates";
 import type { DB, PlannedWorkoutRow } from "../types";
 import { intervalsConfigFromEnv, upsertWorkoutEvent } from "./intervals";
-import { toIntervalsWorkout } from "./intervals-workout";
+import { raceBlockLines, toIntervalsWorkout } from "./intervals-workout";
 
 const RUN_TYPES = ["fácil", "qualidade", "longo", "prova", "recuperação"];
 
@@ -20,7 +20,12 @@ export async function sendPlannedWorkout(db: DB, userId: string, workoutId: stri
     const p = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
     const pace = w.target_pace_min_s && w.target_pace_max_s ? `${p(w.target_pace_max_s)}-${p(w.target_pace_min_s)}/km Pace` : "Z4 Pace";
     name = w.title;
-    description = ["Aquecimento", "- 10m 6:15-5:55/km Pace", "", "Prova", `- ${w.distance_km}km ${pace}`].join("\n");
+    // estratégia por blocos de km nas notas → um passo por bloco no relógio; senão, a distância toda a um ritmo
+    const blocks = raceBlockLines(w.structure ?? [], Number(w.distance_km));
+    const notes = (w.structure ?? []).map((st) => st.description).filter((d) => !/^km\s*\d/i.test(d));
+    description = blocks
+      ? ["Aquecimento", "- 10m 6:15-5:55/km Pace", "", "Prova", ...blocks, "", ...notes].join("\n")
+      : ["Aquecimento", "- 10m 6:15-5:55/km Pace", "", "Prova", `- ${w.distance_km}km ${pace}`].join("\n");
   }
   const label = date !== w.date ? `${name} (teste)` : name;
   // external_id inclui a data: o envio de teste para outro dia não substitui o treino do dia certo

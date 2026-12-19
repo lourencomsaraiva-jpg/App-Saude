@@ -152,3 +152,43 @@ export function toIntervalsWorkout(title: string, structure: WorkoutStep[]): Int
   const notes = structure.map((s) => s.description).filter((d) => !used.has(d) && !/^aq:|^corpo:|^desaq:/i.test(d));
   return { name: title, description: [out.join("\n").trim(), notes.length ? `\n${notes.join("\n")}` : ""].join("\n").trim() };
 }
+
+/**
+ * Estratégia de prova por blocos de km, a partir das notas do plano:
+ * "Km 1 (descida): 3:58–4:02 …", "Km 2: 4:10 …", "Km 6–8: 4:02–4:05 …", "Km 10: tudo o que tiveres".
+ * Devolve as linhas do Intervals (um passo por bloco), ou null se não houver estratégia por km.
+ */
+export function raceBlockLines(structure: Array<{ description: string }>, totalKm: number): string[] | null {
+  const blocks: Array<{ from: number; to: number; pace: string | null }> = [];
+  for (const { description } of structure) {
+    const m = description.match(/^km\s*(\d+)(?:\s*[–-]\s*(\d+))?\b[^:]*:\s*(.*)$/i);
+    if (!m) continue;
+    const from = Number(m[1]);
+    const to = Number(m[2] ?? m[1]);
+    const rest = m[3];
+    // ritmos de corrida plausíveis (3:00–7:59/km); ignora tempos como "~40:50" ou acumulados longos
+    const range = rest.match(/(?<![\d:])([3-7]:\d{2})\s*[–-]\s*([3-7]:\d{2})(?![\d:])/);
+    const single = rest.match(/(?<![\d:])([3-7]:\d{2})(?![\d:])/);
+    let pace: string | null = null;
+    if (range) {
+      const [a, b] = [range[1], range[2]].sort();
+      pace = `${b}-${a}/km Pace`;
+    } else if (single) {
+      const sec = (t: string) => Number(t.split(":")[0]) * 60 + Number(t.split(":")[1]);
+      const fmt = (v: number) => `${Math.floor(v / 60)}:${String(v % 60).padStart(2, "0")}`;
+      const v = sec(single[1]);
+      pace = `${fmt(v + 3)}-${fmt(v - 3)}/km Pace`; // ±3 s
+    }
+    blocks.push({ from, to, pace });
+  }
+  if (blocks.length < 3) return null;
+  blocks.sort((a, b) => a.from - b.from);
+  const lines = blocks.map((b, i) => {
+    const km = Math.max(1, b.to - b.from + 1);
+    const isLast = i === blocks.length - 1;
+    // último bloco: o que falta até à distância oficial (ex.: 10 km → 1 km), sem alvo se for "tudo o que tiveres"
+    const dist = isLast ? Math.round((totalKm - (b.from - 1)) * 100) / 100 : km;
+    return `- ${dist}km ${b.pace ?? "Z5 Pace"}`;
+  });
+  return lines;
+}
