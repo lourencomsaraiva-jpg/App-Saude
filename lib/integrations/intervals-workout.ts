@@ -188,7 +188,7 @@ export function raceBlockLines(structure: Array<{ description: string }>, totalK
     const isLast = i === blocks.length - 1;
     // último bloco: o que falta até à distância oficial (ex.: 10 km → 1 km), sem alvo se for "tudo o que tiveres"
     const dist = isLast ? Math.round((totalKm - (b.from - 1)) * 100) / 100 : km;
-    return `- ${dist}km ${b.pace ?? "Z5 Pace"}`;
+    return `- ${dist}km ${b.pace ?? "4:02-3:50/km Pace"}`; // "tudo o que tiveres": alvo rápido explícito (a zona 5 do Intervals ficava lenta)
   });
   return lines;
 }

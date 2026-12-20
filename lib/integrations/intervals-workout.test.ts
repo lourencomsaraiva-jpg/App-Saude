@@ -76,7 +76,7 @@ describe("treino → formato Intervals.icu", () => {
       "- 1km 4:05-4:02/km Pace",
       "- 3km 4:05-4:02/km Pace",
       "- 1km 4:11-4:05/km Pace",
-      "- 1km Z5 Pace",
+      "- 1km 4:02-3:50/km Pace",
     ]);
   });
 });

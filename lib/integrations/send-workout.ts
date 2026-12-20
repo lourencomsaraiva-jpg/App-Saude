@@ -24,7 +24,7 @@ export async function sendPlannedWorkout(db: DB, userId: string, workoutId: stri
     const blocks = raceBlockLines(w.structure ?? [], Number(w.distance_km));
     const notes = (w.structure ?? []).map((st) => st.description).filter((d) => !/^km\s*\d/i.test(d));
     description = blocks
-      ? ["Aquecimento", "- 10m 6:15-5:55/km Pace", "", "Prova", ...blocks, "", ...notes].join("\n")
+      ? ["Prova", ...blocks, "", ...notes].join("\n") // o aquecimento faz-se à parte, fora do treino do relógio
       : ["Aquecimento", "- 10m 6:15-5:55/km Pace", "", "Prova", `- ${w.distance_km}km ${pace}`].join("\n");
   }
   const label = date !== w.date ? `${name} (teste)` : name;
