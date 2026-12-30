@@ -44,3 +44,8 @@ create table if not exists public.push_suggestions (
 );
 alter table public.push_suggestions enable row level security;
 create policy push_suggestions_own on public.push_suggestions for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
+-- diagnóstico da ativação no telemóvel
+create table if not exists public.push_debug (id bigserial primary key, user_id uuid not null default auth.uid(), step text not null, message text, user_agent text, created_at timestamptz not null default now());
+alter table public.push_debug enable row level security;
+create policy push_debug_insert on public.push_debug for insert with check (auth.uid() = user_id);
