@@ -26,7 +26,8 @@ export interface PushPayload {
 /** Envia a todas as subscrições do utilizador; apaga as que expiraram (404/410). */
 export async function sendToUser(admin: DB, userId: string, payload: PushPayload): Promise<{ sent: number; removed: number; errors: string[] }> {
   const keys = await vapidKeys(admin);
-  webpush.setVapidDetails("mailto:app-saude@example.invalid", keys.publicKey, keys.privateKey);
+  // a Apple recusa (403 BadJwtToken) um "subject" inválido: usa o endereço da app
+  webpush.setVapidDetails(process.env.VAPID_SUBJECT || "https://app-saude-ruby.vercel.app", keys.publicKey, keys.privateKey);
   const { data: subs } = await admin.from("push_subscriptions").select("id, endpoint, p256dh, auth").eq("user_id", userId);
   let sent = 0;
   let removed = 0;
@@ -40,7 +41,7 @@ export async function sendToUser(admin: DB, userId: string, payload: PushPayload
       if (status === 404 || status === 410) {
         await admin.from("push_subscriptions").delete().eq("id", s.id);
         removed++;
-      } else errors.push(`${status}: ${(e as Error).message.slice(0, 80)}`);
+      } else errors.push(`${status}: ${String((e as { body?: string }).body ?? (e as Error).message).slice(0, 160)}`);
     }
   }
   return { sent, removed, errors };

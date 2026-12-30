@@ -100,7 +100,7 @@ export function PushSetup() {
   const test = async () => {
     setBusy(true);
     const r = await (await fetch("/api/push/test", { method: "POST" })).json().catch(() => ({ ok: false }));
-    setMsg(r.ok ? "Notificação de teste enviada." : "Falhou o envio do teste.");
+    setMsg(r.ok ? "Notificação de teste enviada." : `Falhou o envio do teste${r.errors?.length ? `: ${r.errors.join("; ")}` : ""}.`);
     setBusy(false);
   };
 
