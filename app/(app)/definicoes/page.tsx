@@ -1,4 +1,5 @@
 import { requireUser } from "@/lib/auth";
+import { PushSetup } from "@/components/push/push-setup";
 import { formatDatePt } from "@/lib/calc/dates";
 import { fmt } from "@/lib/calc/numbers";
 import { formatDuration, formatPace } from "@/lib/calc/running";
@@ -27,6 +28,10 @@ export default async function DefinicoesPage() {
   return (
     <div className="space-y-4">
       <PageHeader title="Definições" subtitle={user.email} />
+
+      <Section title="Notificações">
+        <PushSetup />
+      </Section>
 
       <Section title="Password de entrada">
         <p className="mb-2 text-xs text-muted">Define uma password para entrares sem precisar de emails (também na app instalada no ecrã principal).</p>

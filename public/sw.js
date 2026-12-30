@@ -1,9 +1,9 @@
 // Service worker: abertura instantânea, leitura offline e cache de ficheiros estáticos.
 // Páginas da app: mostra logo a última versão guardada (até 12 h) e vai buscar a nova em segundo plano;
 // quando chega, avisa a página para atualizar os dados. Nunca guarda respostas de API nem pedidos que não sejam GET.
-const VERSION = "v2";
+const VERSION = "v3";
 const MAX_AGE_MS = 12 * 3600 * 1000;
-const NO_CACHE_FIRST = ["/login", "/entrar", "/auth", "/offline"];
+const NO_CACHE_FIRST = ["/login", "/entrar", "/auth", "/offline", "/registar"];
 const STATIC = `static-${VERSION}`;
 const PAGES = `pages-${VERSION}`;
 
@@ -63,4 +63,39 @@ self.addEventListener("fetch", (e) => {
       })(),
     );
   }
+});
+
+// ---------------------------------------------------------------- notificações
+self.addEventListener("push", (e) => {
+  let d = {};
+  try {
+    d = e.data ? e.data.json() : {};
+  } catch {
+    d = { title: "Treino & Nutrição", body: e.data ? e.data.text() : "" };
+  }
+  e.waitUntil(
+    self.registration.showNotification(d.title || "Treino & Nutrição", {
+      body: d.body || "",
+      tag: d.tag,
+      icon: "/icons/icon-192.png",
+      badge: "/icons/icon-192.png",
+      data: { url: d.url || "/" },
+    }),
+  );
+});
+self.addEventListener("notificationclick", (e) => {
+  e.notification.close();
+  const url = new URL((e.notification.data && e.notification.data.url) || "/", self.location.origin).href;
+  e.waitUntil(
+    (async () => {
+      const wins = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+      for (const w of wins) {
+        if ("navigate" in w) {
+          await w.focus();
+          return w.navigate(url);
+        }
+      }
+      return self.clients.openWindow(url);
+    })(),
+  );
 });

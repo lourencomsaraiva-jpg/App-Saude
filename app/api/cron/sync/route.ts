@@ -4,6 +4,7 @@ import { hourInTz, todayInTz, weekStart, weekdayMon0 } from "@/lib/calc/dates";
 import { intervalsConfigFromEnv } from "@/lib/integrations/intervals";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { syncIntervals } from "@/lib/sync/intervals-sync";
+import { runPushes } from "@/lib/push/run";
 
 export const maxDuration = 300;
 export const dynamic = "force-dynamic";
@@ -48,6 +49,8 @@ async function handle(req: NextRequest) {
         res.review = "gerada";
       }
     }
+    // notificações da hora (peso, refeições com sugestão de um toque, proteína, treino de amanhã)
+    res.push = await runPushes(db, userId).catch((e) => ({ error: String(e) }));
     out[userId.slice(0, 8)] = res;
   }
   return NextResponse.json({ ok: true, ...out });
